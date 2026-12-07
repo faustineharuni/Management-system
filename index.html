@@ -272,6 +272,72 @@
   }
   .chart-interp.pink-border { border-left-color: var(--wifi); }
 
+  /* WEEKLY INTENSIVE SECTION IN MODAL */
+  .weekly-intensive-box {
+    margin-top: 14px;
+    padding-top: 14px;
+    border-top: 1px solid var(--border);
+  }
+  .weekly-intensive-heading {
+    font-size: 0.96rem;
+    font-weight: 800;
+    color: var(--primary-dark);
+    margin-bottom: 12px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .week-compare-card {
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+    padding: 13px 15px;
+    margin-bottom: 10px;
+  }
+  .week-compare-label {
+    font-size: 0.72rem;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+    color: #64748b;
+  }
+  .week-compare-total {
+    font-size: 1.18rem;
+    font-weight: 900;
+    color: #0f172a;
+    margin-top: 3px;
+  }
+  .week-compare-split {
+    font-size: 0.78rem;
+    color: #64748b;
+    margin-top: 2px;
+    font-weight: 600;
+  }
+  .weekly-intensive-chart-wrap {
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+    padding: 12px;
+    margin-top: 10px;
+  }
+  .weekly-intensive-chart-box {
+    position: relative;
+    height: 195px;
+    width: 100%;
+  }
+  .weekly-intensive-summary-callout {
+    margin-top: 12px;
+    background: #f8fafc;
+    border: 1px solid #cbd5e1;
+    border-left: 4px solid #1d4ed8;
+    border-radius: 10px;
+    padding: 11px 13px;
+    font-size: 0.83rem;
+    color: #1e293b;
+    font-weight: 600;
+    line-height: 1.5;
+  }
+
   /* MODAL */
   .modal-backdrop {
     position: fixed; inset: 0; background: rgba(15, 23, 42, 0.6); backdrop-filter: blur(2px);
@@ -996,6 +1062,33 @@
       </table>
     </div>
     <div id="weeklyCompInsight" class="chart-interp"></div>
+
+    <!-- UCHAMBUZI & ULINGANISHO WA WIKI (WEEKLY INTENSIVE) CHINI YA TABLE -->
+    <div class="weekly-intensive-box" id="weeklyIntensiveSection">
+      <div class="weekly-intensive-heading">📈 Uchambuzi &amp; Ulinganisho wa Wiki (Weekly Intensive)</div>
+
+      <div class="week-compare-card">
+        <div class="week-compare-label">WIKI HII (SIKU 7)</div>
+        <div class="week-compare-total" id="wiCurrentTotal">0 TZS</div>
+        <div class="week-compare-split" id="wiCurrentSplit">Stationery: 0 TZS • Wi-Fi: 0 TZS</div>
+      </div>
+
+      <div class="week-compare-card">
+        <div class="week-compare-label">WIKI ILIYOPITA</div>
+        <div class="week-compare-total" id="wiPreviousTotal">0 TZS</div>
+        <div class="week-compare-split" id="wiPreviousSplit">Stationery: 0 TZS • Wi-Fi: 0 TZS</div>
+      </div>
+
+      <div class="weekly-intensive-chart-wrap">
+        <div class="weekly-intensive-chart-box">
+          <canvas id="chartWeeklyIntensiveLine"></canvas>
+        </div>
+      </div>
+
+      <div class="weekly-intensive-summary-callout" id="wiSummaryCallout">
+        Uchambuzi wa Wiki: Inapakia...
+      </div>
+    </div>
   </div>
 </div>
 
@@ -1884,6 +1977,117 @@
     };
   }
 
+  function getRolling7DayWindowStats(offsetWeeks = 0) {
+    const now = new Date();
+    const labels = ["Siku 1", "Siku 2", "Siku 3", "Siku 4", "Siku 5", "Siku 6", "Leo"];
+    const dailyTotals = [];
+    let statSum = 0, wifiSum = 0;
+
+    // offsetWeeks = 0 -> Siku 6 nyuma hadi Leo (Siku 7)
+    // offsetWeeks = 1 -> Siku 13 nyuma hadi Siku 7 nyuma
+    const endOffset = -(offsetWeeks * 7);
+    const startOffset = endOffset - 6;
+
+    for (let dOff = startOffset; dOff <= endOffset; dOff++) {
+      const target = new Date(now);
+      target.setDate(now.getDate() + dOff);
+      const ds = toLocalDateStr(target);
+
+      let dayStat = 0, dayWifi = 0;
+      db.transactions.forEach(t => {
+        if (t.date === ds) {
+          const amt = Number(t.amount || 0);
+          if (t.type === "stationery") dayStat += amt;
+          else if (t.type === "wifi") dayWifi += amt;
+        }
+      });
+
+      statSum += dayStat;
+      wifiSum += dayWifi;
+      dailyTotals.push(dayStat + dayWifi);
+    }
+
+    return {
+      labels,
+      dailyTotals,
+      statSum,
+      wifiSum,
+      total: statSum + wifiSum
+    };
+  }
+
+  function renderWeeklyIntensiveSection() {
+    const currentWin = getRolling7DayWindowStats(0);
+    const prevWin = getRolling7DayWindowStats(1);
+
+    document.getElementById("wiCurrentTotal").textContent = fmtTZS(currentWin.total);
+    document.getElementById("wiCurrentSplit").textContent =
+      `Stationery: ${fmtTZS(currentWin.statSum)} • Wi-Fi: ${fmtTZS(currentWin.wifiSum)}`;
+
+    document.getElementById("wiPreviousTotal").textContent = fmtTZS(prevWin.total);
+    document.getElementById("wiPreviousSplit").textContent =
+      `Stationery: ${fmtTZS(prevWin.statSum)} • Wi-Fi: ${fmtTZS(prevWin.wifiSum)}`;
+
+    const diff = currentWin.total - prevWin.total;
+    const diffFormatted = diff >= 0 ? `+${fmtTZS(diff)}` : `-${fmtTZS(Math.abs(diff))}`;
+    const callout = document.getElementById("wiSummaryCallout");
+    callout.style.borderLeftColor = diff >= 0 ? "#059669" : "#2563eb";
+    callout.innerHTML =
+      `Uchambuzi wa Wiki: Wiki hii imeingiza <strong>${fmtTZS(currentWin.total)}</strong> ikilinganishwa na wiki iliyopita <strong>${fmtTZS(prevWin.total)}</strong> (<strong>${diffFormatted}</strong>).`;
+
+    const canvas = document.getElementById("chartWeeklyIntensiveLine");
+    if (!canvas) return;
+    if (charts.weeklyIntensive) {
+      charts.weeklyIntensive.destroy();
+    }
+
+    charts.weeklyIntensive = new Chart(canvas, {
+      type: "line",
+      data: {
+        labels: currentWin.labels,
+        datasets: [
+          {
+            label: "Wiki Hii (TZS)",
+            data: currentWin.dailyTotals,
+            borderColor: "#1d4ed8",
+            backgroundColor: "rgba(29, 78, 216, 0.12)",
+            borderWidth: 2.5,
+            tension: 0.35,
+            pointRadius: 3.5,
+            fill: false
+          },
+          {
+            label: "Wiki Iliyopita (TZS)",
+            data: prevWin.dailyTotals,
+            borderColor: "#e11d48",
+            backgroundColor: "rgba(225, 29, 72, 0.08)",
+            borderDash: [5, 5],
+            borderWidth: 2,
+            tension: 0.35,
+            pointRadius: 3,
+            fill: false
+          }
+        ]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+          legend: { position: "bottom", labels: { boxWidth: 18, font: { size: 11, weight: "600" } } }
+        },
+        scales: {
+          y: {
+            beginAtZero: true,
+            ticks: { font: { size: 10 } }
+          },
+          x: {
+            ticks: { font: { size: 10 } }
+          }
+        }
+      }
+    });
+  }
+
   function openWeeklyComparisonModal() {
     const data = buildWeeklyComparisonData();
     const weeks = data.weeks;
@@ -1962,9 +2166,14 @@
     }
 
     document.getElementById("weeklyComparisonModal").classList.add("open");
+    setTimeout(() => renderWeeklyIntensiveSection(), 60);
   }
 
   function closeWeeklyComparisonModal() {
+    if (charts.weeklyIntensive) {
+      charts.weeklyIntensive.destroy();
+      charts.weeklyIntensive = null;
+    }
     document.getElementById("weeklyComparisonModal").classList.remove("open");
   }
 
@@ -2556,7 +2765,7 @@ ${String(userQuestion || "").trim()}
 
           const response = await fetch(endpoint, {
             method: "POST",
-            headers: { "Content-Type": "application/json", "x-goog-api-key": key },
+            headers: { "Content-Type": "text/plain;charset=utf-8", "x-goog-api-key": key },
             cache: "no-store",
             signal: controller.signal,
             body: JSON.stringify(requestBody)
