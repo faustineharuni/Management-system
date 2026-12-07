@@ -143,6 +143,22 @@
   .intel-val { font-size: 1.04rem; font-weight: 900; color: #ffffff; margin-top: 5px; line-height: 1.35; }
   .intel-sub { font-size: 0.78rem; color: #bfdbfe; margin-top: 4px; line-height: 1.35; }
 
+  /* REPORT POPUP ROW ITEMS */
+  .report-row-btn {
+    width: 100%; text-align: left; background: #f8fafc; border: 1px solid #cbd5e1;
+    border-radius: 12px; padding: 13px 15px; margin-bottom: 10px; cursor: pointer;
+    transition: all 0.15s; display: flex; justify-content: space-between; align-items: center; gap: 12px;
+  }
+  .report-row-btn:hover {
+    background: #eff6ff; border-color: var(--primary-light); transform: translateY(-1px);
+  }
+  .report-row-title { font-weight: 800; font-size: 0.94rem; color: var(--primary-dark); }
+  .report-row-sub { font-size: 0.8rem; color: var(--muted); margin-top: 3px; }
+  .report-row-pill {
+    background: #dbeafe; color: #1e40af; font-size: 0.75rem; font-weight: 800;
+    padding: 5px 10px; border-radius: 999px; white-space: nowrap;
+  }
+
   /* LIVE SPLIT PREVIEW BOX */
   .live-split-box {
     display: none;
@@ -573,7 +589,10 @@
           <div style="font-size:1.08rem; font-weight:900;">🧠 Executive &amp; Intelligence Analysis</div>
           <div style="font-size:0.8rem; color:#cbd5e1;">Utabiri wa lengo, kasi ya ukuaji na afya ya biashara kwa ujumla</div>
         </div>
-        <div style="display:flex; align-items:center; gap:8px;">
+        <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+          <button type="button" class="btn btn-outline btn-sm" style="background:rgba(255,255,255,0.14); color:#fff; border-color:rgba(255,255,255,0.28);" onclick="openWeeklyComparisonModal()">
+            📊 Linganisho la Wiki
+          </button>
           <span style="font-size:0.78rem; color:#e2e8f0; font-weight:700;">Lengo (TZS):</span>
           <input type="number" id="customGoalInput" min="1000" step="50000" style="width:130px; margin:0; padding:6px 10px; font-weight:800; color:#0f172a;" onchange="updateGoalAmount()">
         </div>
@@ -685,14 +704,14 @@
           <button class="btn btn-wa btn-sm" onclick="shareCurrentMonthWA()">📲 Ripoti ya Mwezi WA</button>
         </div>
       </div>
-      <p style="font-size:0.86rem; color:var(--muted); margin-bottom:14px;">
-        Kila tarehe ya mwisho wa mwezi mfumo unafunga mahesabu kiotomatiki (au unaweza kufunga mwenyewe muda wowote) na kukuandalia ripoti au <strong>Smart WhatsApp Digest</strong> tayari kutuma.
+      <p style="font-size:0.84rem; color:var(--muted); margin-bottom:14px;">
+        Bofya mstari wa ripoti hapa chini ili kufungua kama <strong>Pop-Up</strong> na kuona mchanganuo kamili, ku-print/PDF, au kutuma WhatsApp.
       </p>
-      <div id="currentMonthPreview" style="background:#f8fafc; padding:16px; border-radius:12px; border:1px solid var(--border); white-space:pre-line; font-size:0.9rem; font-family:monospace;"></div>
+      <div id="currentMonthPopupTrigger"></div>
     </div>
 
     <div class="card">
-      <div class="card-title" style="margin-bottom:12px;">🗂️ Kumbukumbu za Miezi Iliyofungwa</div>
+      <div class="card-title" style="margin-bottom:12px;">🗂️ Kumbukumbu za Miezi Iliyopita &amp; Iliyofungwa (Bofya Kufungua Pop-Up)</div>
       <div id="closedReportsList"></div>
     </div>
 
@@ -952,6 +971,51 @@
   </div>
 </div>
 
+<!-- ================= POP-UP 5: LINGANISHO LA WIKI (EXECUTIVE AI) ================= -->
+<div id="weeklyComparisonModal" class="modal-backdrop">
+  <div class="modal-box" style="max-width:680px;">
+    <div class="modal-header">
+      <div class="card-title">📊 Linganisho la Wiki (Weekly Comparison)</div>
+      <button type="button" class="modal-close" onclick="closeWeeklyComparisonModal()">&times;</button>
+    </div>
+    <p id="weeklyCompSubtitle" style="font-size:0.83rem; color:var(--muted); margin-bottom:12px;"></p>
+    <div id="weeklyCompSummaryCards" class="grid-3" style="margin-bottom:14px;"></div>
+    <div class="table-wrap" style="margin-bottom:12px;">
+      <table>
+        <thead>
+          <tr>
+            <th>Kipindi cha Wiki</th>
+            <th>Stationery</th>
+            <th>Wi-Fi (.NET)</th>
+            <th>Jumla Mapato</th>
+            <th>Gharama</th>
+            <th>Ukuaji / Mabadiliko</th>
+          </tr>
+        </thead>
+        <tbody id="weeklyCompTableBody"></tbody>
+      </table>
+    </div>
+    <div id="weeklyCompInsight" class="chart-interp"></div>
+  </div>
+</div>
+
+<!-- ================= POP-UP 6: RIPOTI YA MWEZI KAMILI ================= -->
+<div id="reportDetailModal" class="modal-backdrop">
+  <div class="modal-box" style="max-width:580px;">
+    <div class="modal-header">
+      <div class="card-title" id="reportModalTitle">📅 Ripoti ya Mwezi</div>
+      <button type="button" class="modal-close" onclick="closeReportDetailModal()">&times;</button>
+    </div>
+    <div id="reportModalMeta" style="font-size:0.8rem; color:var(--muted); margin-bottom:10px;"></div>
+    <div id="reportModalBody" style="background:#f8fafc; padding:14px; border-radius:12px; border:1px solid var(--border); white-space:pre-line; font-size:0.86rem; font-family:monospace; margin-bottom:14px;"></div>
+    <div style="display:flex; gap:8px; flex-wrap:wrap; justify-content:flex-end;">
+      <button type="button" class="btn btn-outline btn-sm" id="reportModalCopyBtn">📋 Nakili</button>
+      <button type="button" class="btn btn-outline btn-sm" id="reportModalPrintBtn">🖨️ Print / PDF</button>
+      <button type="button" class="btn btn-wa btn-sm" id="reportModalWaBtn">📲 Tuma WhatsApp</button>
+    </div>
+  </div>
+</div>
+
 <div id="toast" class="toast"></div>
 
 <script>
@@ -1163,6 +1227,12 @@
   }
   function getWeekdaySwahili(dateObj) {
     return WEEKDAY_NAMES_SW[dateObj.getDay()] || "";
+  }
+  function formatDayAndDate(dateObj = new Date(), dateStr = null) {
+    const targetDate = dateStr ? new Date(dateStr + "T00:00:00") : dateObj;
+    const formattedStr = dateStr || toLocalDateStr(targetDate);
+    const dayName = getWeekdaySwahili(targetDate);
+    return dayName ? `${dayName}, ${formattedStr}` : formattedStr;
   }
   function showToast(msg) {
     const t = document.getElementById("toast");
@@ -1567,7 +1637,7 @@
           <p style="font-weight:700;color:#0f172a;margin-top:6px;">ORODHA YA RESTOCK / MANUNUZI YA VIFAA (LOW STOCK LIST)</p>
         </div>
         <div class="meta">
-          <span><strong>Tarehe:</strong> ${getTodayStr()}</span>
+          <span><strong>Tarehe:</strong> ${formatDayAndDate(new Date(), getTodayStr())}</span>
           <span><strong>Jumla ya Bidhaa:</strong> ${list.length}</span>
         </div>
         <table>
@@ -1765,6 +1835,137 @@
       fullDateCombo: formatCleanGoalDateText(projDate, daysLeft),
       paceStatus: avgDailyAkiba >= (remaining / Math.max(1, daysLeft)) ? "Kasi Inatosha" : "Ongeza Kasi ya Akiba"
     };
+  }
+
+  function buildWeeklyComparisonData() {
+    const now = new Date();
+    const year = now.getFullYear();
+    const month = now.getMonth();
+    const daysInMonth = new Date(year, month + 1, 0).getDate();
+    const weeks = [];
+
+    for (let startDay = 1; startDay <= daysInMonth; startDay += 7) {
+      const endDay = Math.min(daysInMonth, startDay + 6);
+      const startStr = toLocalDateStr(new Date(year, month, startDay));
+      const endStr = toLocalDateStr(new Date(year, month, endDay));
+      const weekNum = Math.ceil(startDay / 7);
+
+      let stat = 0, wifi = 0, exp = 0, salioUsed = 0;
+      db.transactions.forEach(t => {
+        if (t.date >= startStr && t.date <= endStr) {
+          const amt = Number(t.amount || 0);
+          if (t.type === "stationery") stat += amt;
+          else if (t.type === "wifi") wifi += amt;
+          else if (t.type === "expense") exp += amt;
+          else if (t.type === "salio") salioUsed += amt;
+        }
+      });
+
+      const totalIncome = stat + wifi;
+      const totalOutflow = exp + salioUsed;
+      const netFlow = totalIncome - totalOutflow;
+
+      weeks.push({
+        weekNum,
+        label: `Wiki ${weekNum} (${startStr.slice(5)} – ${endStr.slice(5)})`,
+        startStr,
+        endStr,
+        stat,
+        wifi,
+        totalIncome,
+        totalOutflow,
+        netFlow
+      });
+    }
+
+    return {
+      monthLabel: getMonthName(getMonthKey(getTodayStr())),
+      weeks
+    };
+  }
+
+  function openWeeklyComparisonModal() {
+    const data = buildWeeklyComparisonData();
+    const weeks = data.weeks;
+
+    document.getElementById("weeklyCompSubtitle").textContent =
+      `Mlinganisho wa wiki kwa mwezi wa ${data.monthLabel} (Stationery, Wi-Fi .NET, Mapato Jumla na Mwenendo wa Wiki hadi Wiki).`;
+
+    const totalMonthInc = weeks.reduce((s, w) => s + w.totalIncome, 0);
+    const avgWeekInc = weeks.length > 0 ? totalMonthInc / weeks.length : 0;
+    const bestWeek = [...weeks].sort((a, b) => b.totalIncome - a.totalIncome)[0] || null;
+
+    document.getElementById("weeklyCompSummaryCards").innerHTML = `
+      <div style="background:#eff6ff;padding:11px;border-radius:10px;border:1px solid #bfdbfe;">
+        <div class="bucket-label" style="color:#1e40af;">Wastani wa Wiki</div>
+        <div style="font-size:1.05rem;font-weight:900;color:#1e3a8a;margin-top:3px;">${fmtTZS(avgWeekInc)}</div>
+        <div class="bucket-sub">Kwa wiki ${weeks.length} za mwezi</div>
+      </div>
+      <div style="background:#ecfdf5;padding:11px;border-radius:10px;border:1px solid #a7f3d0;">
+        <div class="bucket-label" style="color:#065f46;">Wiki Bora Zaidi</div>
+        <div style="font-size:1.05rem;font-weight:900;color:#059669;margin-top:3px;">${bestWeek && bestWeek.totalIncome > 0 ? `Wiki ${bestWeek.weekNum}` : "Hakuna bado"}</div>
+        <div class="bucket-sub">${bestWeek ? fmtTZS(bestWeek.totalIncome) : "0 TZS"}</div>
+      </div>
+      <div style="background:#fdf2f8;padding:11px;border-radius:10px;border:1px solid #fbcfe8;">
+        <div class="bucket-label" style="color:#be185d;">Jumla ya Mwezi</div>
+        <div style="font-size:1.05rem;font-weight:900;color:#db2777;margin-top:3px;">${fmtTZS(totalMonthInc)}</div>
+        <div class="bucket-sub">Stationery + Wi-Fi (.NET)</div>
+      </div>
+    `;
+
+    const tbody = document.getElementById("weeklyCompTableBody");
+    tbody.innerHTML = weeks.map((w, idx) => {
+      let deltaHtml = `<span style="color:var(--muted);font-weight:700;">Msingi (Wiki 1)</span>`;
+      if (idx > 0) {
+        const prev = weeks[idx - 1].totalIncome;
+        const diff = w.totalIncome - prev;
+        if (prev === 0 && w.totalIncome === 0) {
+          deltaHtml = `<span style="color:var(--muted);font-weight:700;">0 TZS (0%)</span>`;
+        } else if (prev === 0 && w.totalIncome > 0) {
+          deltaHtml = `<span style="color:#059669;font-weight:800;">+${fmtTZS(diff)} (Mpya)</span>`;
+        } else {
+          const pct = ((Math.abs(diff) / prev) * 100).toFixed(1);
+          deltaHtml = diff >= 0
+            ? `<span style="color:#059669;font-weight:800;">▲ +${fmtTZS(diff)} (+${pct}%)</span>`
+            : `<span style="color:#dc2626;font-weight:800;">▼ -${fmtTZS(Math.abs(diff))} (-${pct}%)</span>`;
+        }
+      }
+
+      return `
+        <tr>
+          <td><strong>${w.label}</strong></td>
+          <td>${fmtTZS(w.stat)}</td>
+          <td style="color:var(--wifi);font-weight:700;">${fmtTZS(w.wifi)}</td>
+          <td style="font-weight:800;color:var(--primary);">${fmtTZS(w.totalIncome)}</td>
+          <td style="color:var(--expense);">${fmtTZS(w.totalOutflow)}</td>
+          <td>${deltaHtml}</td>
+        </tr>
+      `;
+    }).join("");
+
+    const activeWeeks = weeks.filter(w => w.totalIncome > 0);
+    const insightEl = document.getElementById("weeklyCompInsight");
+    if (activeWeeks.length === 0) {
+      insightEl.innerHTML = `<strong>Uchambuzi wa Wiki:</strong> Hakuna mapato yaliyorekodiwa katika wiki za mwezi wa ${data.monthLabel} bado. Weka mapato ili kulinganisha kasi ya kila wiki.`;
+    } else if (activeWeeks.length === 1) {
+      const onlyW = activeWeeks[0];
+      insightEl.innerHTML = `<strong>Uchambuzi wa Wiki:</strong> Mapato ya mwezi yameanza kujitokeza katika <strong>Wiki ${onlyW.weekNum}</strong> kwa <strong>${fmtTZS(onlyW.totalIncome)}</strong> (Stationery: ${fmtTZS(onlyW.stat)}, Wi-Fi: ${fmtTZS(onlyW.wifi)}). Endelea kufuatilia wiki zinazofuata ili kupima ukuaji wa mfululizo.`;
+    } else {
+      const lastW = activeWeeks[activeWeeks.length - 1];
+      const prevW = activeWeeks[activeWeeks.length - 2];
+      const diff = lastW.totalIncome - prevW.totalIncome;
+      const pct = prevW.totalIncome > 0 ? ((Math.abs(diff) / prevW.totalIncome) * 100).toFixed(1) : "100.0";
+      const paceMsg = diff >= 0
+        ? `Wiki ya karibuni yenye mapato (<strong>Wiki ${lastW.weekNum}</strong>: ${fmtTZS(lastW.totalIncome)}) imepanda kwa <strong>+${fmtTZS(diff)} (+${pct}%)</strong> ukilinganisha na <strong>Wiki ${prevW.weekNum}</strong> (${fmtTZS(prevW.totalIncome)}).`
+        : `Wiki ya karibuni yenye mapato (<strong>Wiki ${lastW.weekNum}</strong>: ${fmtTZS(lastW.totalIncome)}) imeshuka kwa <strong>-${fmtTZS(Math.abs(diff))} (-${pct}%)</strong> ukilinganisha na <strong>Wiki ${prevW.weekNum}</strong> (${fmtTZS(prevW.totalIncome)}).`;
+      insightEl.innerHTML = `<strong>Uchambuzi wa Mlinganisho wa Wiki:</strong> ${paceMsg} Wastani wa mapato kwa wiki zote za mwezi ni <strong>${fmtTZS(avgWeekInc)}</strong>.`;
+    }
+
+    document.getElementById("weeklyComparisonModal").classList.add("open");
+  }
+
+  function closeWeeklyComparisonModal() {
+    document.getElementById("weeklyComparisonModal").classList.remove("open");
   }
 
   function renderExecutiveIntelligence() {
@@ -2870,17 +3071,34 @@ ${String(userQuestion || "").trim()}
   }
 
   // ====== RIPOTI ZA MWEZI & WHATSAPP ======
-  function generateMonthReportText(ym) {
+  function getMonthSummaryStats(ym) {
     const txs = db.transactions.filter(t => getMonthKey(t.date) === ym);
     let stat = 0, mtaji = 0, akiba = 0, salio = 0, exp = 0, salioUsed = 0, wifi = 0;
     txs.forEach(t => {
       if (t.type === "stationery") {
         stat += t.amount;
-        if (t.split) { mtaji += t.split.mtaji; akiba += t.split.akiba; salio += t.split.salio; }
+        if (t.split) {
+          mtaji += Number(t.split.mtaji || 0);
+          akiba += Number(t.split.akiba || 0);
+          salio += Number(t.split.salio || 0);
+        } else {
+          const pM = (db.settings.mtaji ?? 50) / 100;
+          const pA = (db.settings.akiba ?? 36) / 100;
+          const mVal = Math.round(t.amount * pM);
+          const aVal = Math.round(t.amount * pA);
+          mtaji += mVal;
+          akiba += aVal;
+          salio += (t.amount - mVal - aVal);
+        }
       } else if (t.type === "wifi") wifi += t.amount;
       else if (t.type === "expense") exp += t.amount;
       else if (t.type === "salio") salioUsed += t.amount;
     });
+    return { stat, mtaji, akiba, salio, exp, salioUsed, wifi, totalIncome: stat + wifi };
+  }
+
+  function generateMonthReportText(ym) {
+    const m = getMonthSummaryStats(ym);
     const totals = calculateTotals();
     const goal = getGoalAmount();
     const pctAkiba = Math.min(100, (totals.akibaIn / goal) * 100).toFixed(1);
@@ -2888,19 +3106,48 @@ ${String(userQuestion || "").trim()}
     return `📊 *RIPOTI YA MWEZI — ${getMonthName(ym).toUpperCase()}*\n` +
            `*FAUSTINE STATIONERY SERVICES*\n` +
            `----------------------------------\n` +
-           `🖨️ *Mapato Stationery:* ${fmtTZS(stat)}\n` +
-           `   • Mtaji (${db.settings.mtaji}%): ${fmtTZS(mtaji)}\n` +
-           `   • Akiba (${db.settings.akiba}%): ${fmtTZS(akiba)}\n` +
-           `   • Salio (${db.settings.salio}%): ${fmtTZS(salio)}\n` +
-           `🛒 *Manunuzi ya Vifaa (Mtaji):* -${fmtTZS(exp)}\n` +
-           `   • Mtaji Uliobaki Mwezi Huu: ${fmtTZS(mtaji - exp)}\n` +
-           `➖ *Matumizi ya Salio:* -${fmtTZS(salioUsed)}\n` +
-           `   • Salio Lililobaki Mwezi Huu: ${fmtTZS(salio - salioUsed)}\n` +
+           `🖨️ *Mapato Stationery:* ${fmtTZS(m.stat)}\n` +
+           `   • Mtaji (${db.settings.mtaji}%): ${fmtTZS(m.mtaji)}\n` +
+           `   • Akiba (${db.settings.akiba}%): ${fmtTZS(m.akiba)}\n` +
+           `   • Salio (${db.settings.salio}%): ${fmtTZS(m.salio)}\n` +
+           `🛒 *Manunuzi ya Vifaa (Mtaji):* -${fmtTZS(m.exp)}\n` +
+           `   • Mtaji Uliobaki Mwezi Huu: ${fmtTZS(m.mtaji - m.exp)}\n` +
+           `➖ *Matumizi ya Salio:* -${fmtTZS(m.salioUsed)}\n` +
+           `   • Salio Lililobaki Mwezi Huu: ${fmtTZS(m.salio - m.salioUsed)}\n` +
            `----------------------------------\n` +
-           `🌐 *STATIONERY SERVICE . NET (Wi-Fi):* ${fmtTZS(wifi)}\n` +
+           `🌐 *STATIONERY SERVICE . NET (Wi-Fi):* ${fmtTZS(m.wifi)}\n` +
            `----------------------------------\n` +
-           `💰 *JUMLA KUU YA MAPATO:* ${fmtTZS(stat + wifi)}\n` +
+           `💰 *JUMLA KUU YA MAPATO:* ${fmtTZS(m.totalIncome)}\n` +
            `🎯 *Akiba Kuu Hadi Sasa:* ${fmtTZS(totals.akibaIn)} (${pctAkiba}% ya ${fmtTZS(goal)})`;
+  }
+
+  function openReportDetailModal(ym, closedAtLabel = null) {
+    const savedRep = db.closedReports.find(r => r.month === ym);
+    const reportText = savedRep ? savedRep.text : generateMonthReportText(ym);
+    const metaText = closedAtLabel
+      ? `Mwezi: ${getMonthName(ym)} • Hali: Imefungwa (${closedAtLabel})`
+      : `Mwezi: ${getMonthName(ym)} • Hali: Ripoti ya Moja kwa Moja`;
+
+    document.getElementById("reportModalTitle").textContent = `📅 Ripoti ya Mwezi: ${getMonthName(ym)}`;
+    document.getElementById("reportModalMeta").textContent = metaText;
+    document.getElementById("reportModalBody").textContent = reportText;
+
+    document.getElementById("reportModalCopyBtn").onclick = function() {
+      navigator.clipboard.writeText(reportText);
+      showToast("📋 Ripoti imenakiliwa!");
+    };
+    document.getElementById("reportModalPrintBtn").onclick = function() {
+      openFormattedMonthReportPDF(ym);
+    };
+    document.getElementById("reportModalWaBtn").onclick = function() {
+      sendWhatsAppText(encodeURIComponent(reportText));
+    };
+
+    document.getElementById("reportDetailModal").classList.add("open");
+  }
+
+  function closeReportDetailModal() {
+    document.getElementById("reportDetailModal").classList.remove("open");
   }
 
   function checkAutoMonthClose() {
@@ -2927,7 +3174,7 @@ ${String(userQuestion || "").trim()}
       if (rep) {
         alertDiv.innerHTML = `
           <div class="alert-banner">
-            <div>📅 <strong>Leo ni Mwisho wa Mwezi (${getMonthName(curYm)})!</strong> Ripoti yako ya mwezi imefungwa na iko tayari kutumwa WhatsApp.</div>
+            <div><strong>Leo ni Mwisho wa Mwezi (${getMonthName(curYm)})!</strong> Ripoti yako ya mwezi imefungwa na iko tayari kutumwa WhatsApp.</div>
             <button class="btn btn-wa btn-sm" onclick="sendWhatsAppText(encodeURIComponent(db.closedReports.find(r=>r.month==='${curYm}').text))">📲 Tuma WhatsApp Sasa</button>
           </div>`;
       }
@@ -3074,43 +3321,22 @@ ${String(userQuestion || "").trim()}
   }
 
   function buildFormattedReportLinesHtml(ym) {
-    const txs = db.transactions.filter(t => getMonthKey(t.date) === ym);
-    let stat = 0, mtaji = 0, akiba = 0, salio = 0, exp = 0, salioUsed = 0, wifi = 0;
-    txs.forEach(t => {
-      if (t.type === "stationery") {
-        stat += t.amount;
-        if (t.split) {
-          mtaji += Number(t.split.mtaji || 0);
-          akiba += Number(t.split.akiba || 0);
-          salio += Number(t.split.salio || 0);
-        } else {
-          const pM = (db.settings.mtaji ?? 50) / 100;
-          const pA = (db.settings.akiba ?? 36) / 100;
-          const mVal = Math.round(t.amount * pM);
-          const aVal = Math.round(t.amount * pA);
-          mtaji += mVal;
-          akiba += aVal;
-          salio += (t.amount - mVal - aVal);
-        }
-      } else if (t.type === "wifi") wifi += t.amount;
-      else if (t.type === "expense") exp += t.amount;
-      else if (t.type === "salio") salioUsed += t.amount;
-    });
+    const m = getMonthSummaryStats(ym);
     const totals = calculateTotals();
     const goal = getGoalAmount();
     const pctAkiba = Math.min(100, (totals.akibaIn / goal) * 100).toFixed(1);
 
     return `
-      <div class="rep-line"><strong>Mapato Stationery:</strong> ${fmtTZS(stat)}</div>
-      <div class="rep-line">Mtaji (${db.settings.mtaji}%): ${fmtTZS(mtaji)}</div>
-      <div class="rep-line">Akiba (${db.settings.akiba}%): ${fmtTZS(akiba)}</div>
-      <div class="rep-line">Salio (${db.settings.salio}%): ${fmtTZS(salio)}</div>
-      <div class="rep-line" style="margin-top:8px;"><strong>Manunuzi ya Vifaa (Mtaji):</strong> -${fmtTZS(exp)}</div>
-      <div class="rep-line">Mtaji Uliobaki Mwezi Huu: ${fmtTZS(mtaji - exp)}</div>
-      <div class="rep-line" style="margin-top:8px;"><strong>Matumizi ya Salio:</strong> -${fmtTZS(salioUsed)}</div>
-      <div class="rep-line">Salio Lililobaki Mwezi Huu: ${fmtTZS(salio - salioUsed)}</div>
-      <div class="rep-line" style="margin-top:10px;padding-top:8px;border-top:1px dashed #cbd5e1;"><strong>STATIONERY SERVICE . NET (Wi-Fi):</strong> ${fmtTZS(wifi)}</div>
-      <div class="rep-line" style="margin-top:8px;padding-top:8px;border-top:1.5px solid #0f172a;"><strong>JUMLA KUU YA MAPATO:</strong> ${fmtTZS(stat + wifi)}</div>
+      <div class="rep-line"><strong>Mapato Stationery:</strong> ${fmtTZS(m.stat)}</div>
+      <div class="rep-line">Mtaji (${db.settings.mtaji}%): ${fmtTZS(m.mtaji)}</div>
+      <div class="rep-line">Akiba (${db.settings.akiba}%): ${fmtTZS(m.akiba)}</div>
+      <div class="rep-line">Salio (${db.settings.salio}%): ${fmtTZS(m.salio)}</div>
+      <div class="rep-line" style="margin-top:8px;"><strong>Manunuzi ya Vifaa (Mtaji):</strong> -${fmtTZS(m.exp)}</div>
+      <div class="rep-line">Mtaji Uliobaki Mwezi Huu: ${fmtTZS(m.mtaji - m.exp)}</div>
+      <div class="rep-line" style="margin-top:8px;"><strong>Matumizi ya Salio:</strong> -${fmtTZS(m.salioUsed)}</div>
+      <div class="rep-line">Salio Lililobaki Mwezi Huu: ${fmtTZS(m.salio - m.salioUsed)}</div>
+      <div class="rep-line" style="margin-top:10px;padding-top:8px;border-top:1px dashed #cbd5e1;"><strong>STATIONERY SERVICE . NET (Wi-Fi):</strong> ${fmtTZS(m.wifi)}</div>
+      <div class="rep-line" style="margin-top:8px;padding-top:8px;border-top:1.5px solid #0f172a;"><strong>JUMLA KUU YA MAPATO:</strong> ${fmtTZS(m.totalIncome)}</div>
       <div class="rep-line"><strong>Akiba Kuu Hadi Sasa:</strong> ${fmtTZS(totals.akibaIn)} (${pctAkiba}% ya ${fmtTZS(goal)})</div>
     `;
   }
@@ -3168,7 +3394,7 @@ ${String(userQuestion || "").trim()}
         </div>
 
         <div class="doc-footer">
-          Imetolewa tarehe ${getTodayStr()} • FAUSTINE STATIONERY SERVICE
+          Imetolewa tarehe ${formatDayAndDate(new Date(), getTodayStr())} • FAUSTINE STATIONERY SERVICE
         </div>
 
         <script>
@@ -3189,29 +3415,52 @@ ${String(userQuestion || "").trim()}
 
   function renderReports() {
     const curYm = getMonthKey(getTodayStr());
-    document.getElementById("currentMonthPreview").textContent = generateMonthReportText(curYm);
+    const curStats = getMonthSummaryStats(curYm);
+    const triggerEl = document.getElementById("currentMonthPopupTrigger");
+    if (triggerEl) {
+      triggerEl.innerHTML = `
+        <button type="button" class="report-row-btn" onclick="openReportDetailModal('${curYm}', null)">
+          <div>
+            <div class="report-row-title">📊 Ripoti ya Mwezi: ${getMonthName(curYm)}</div>
+            <div class="report-row-sub">Stationery: ${fmtTZS(curStats.stat)} • Wi-Fi: ${fmtTZS(curStats.wifi)} • Manunuzi: -${fmtTZS(curStats.exp)} • Salio: -${fmtTZS(curStats.salioUsed)}</div>
+          </div>
+          <span class="report-row-pill">Fungua Pop-Up</span>
+        </button>
+      `;
+    }
+
     renderMonthlyComparisonChart();
 
     const container = document.getElementById("closedReportsList");
-    if (db.closedReports.length === 0) {
-      container.innerHTML = `<p style="color:var(--muted);font-size:0.88rem;">Bado hakuna mwezi uliofungwa.</p>`;
+    const closedMap = new Map();
+    db.closedReports.forEach(r => {
+      if (r && r.month) closedMap.set(r.month, r);
+    });
+
+    const allMonthsWithTxs = [...new Set(db.transactions.map(t => getMonthKey(t.date)).filter(Boolean))]
+      .filter(m => m !== curYm || closedMap.has(m));
+
+    const combinedMonths = [...new Set([...closedMap.keys(), ...allMonthsWithTxs])].sort((a, b) => b.localeCompare(a));
+
+    if (combinedMonths.length === 0) {
+      container.innerHTML = `<p style="color:var(--muted);font-size:0.88rem;">Bado hakuna mwezi uliopita au uliofungwa.</p>`;
       return;
     }
 
-    const sorted = [...db.closedReports].sort((a, b) => (b.month || "").localeCompare(a.month || ""));
-    container.innerHTML = sorted.map(r => `
-      <div style="border:1px solid var(--border);border-radius:12px;padding:14px;margin-bottom:12px;background:#fff;">
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;flex-wrap:wrap;gap:8px;">
-          <strong>📅 ${getMonthName(r.month)} (Ilifungwa: ${r.closedAt})</strong>
-          <div style="display:flex;gap:6px;flex-wrap:wrap;">
-            <button class="btn btn-outline btn-sm" onclick="copyReport('${r.month}')">📋 Nakili</button>
-            <button class="btn btn-outline btn-sm" onclick="printSingleReport('${r.month}')">🖨️ Print / PDF</button>
-            <button class="btn btn-wa btn-sm" onclick="shareClosedWA('${r.month}')">📲 Tuma WhatsApp</button>
+    container.innerHTML = combinedMonths.map(ym => {
+      const saved = closedMap.get(ym);
+      const stats = getMonthSummaryStats(ym);
+      const statusLabel = saved ? `Ilifungwa: ${saved.closedAt}` : "Mwezi Uliopita";
+      return `
+        <button type="button" class="report-row-btn" onclick="openReportDetailModal('${ym}', ${saved ? `'${saved.closedAt}'` : 'null'})">
+          <div>
+            <div class="report-row-title">📅 ${getMonthName(ym)} (${statusLabel})</div>
+            <div class="report-row-sub">Jumla Mapato: ${fmtTZS(stats.totalIncome)} (Stationery: ${fmtTZS(stats.stat)} • Wi-Fi: ${fmtTZS(stats.wifi)}) • Manunuzi: -${fmtTZS(stats.exp)} • Salio: -${fmtTZS(stats.salioUsed)}</div>
           </div>
-        </div>
-        <div style="background:#f8fafc;padding:10px;border-radius:8px;white-space:pre-line;font-size:0.84rem;font-family:monospace;">${r.text}</div>
-      </div>
-    `).join("");
+          <span class="report-row-pill">Fungua Pop-Up</span>
+        </button>
+      `;
+    }).join("");
   }
 
   function printSingleReport(ym) {
@@ -3651,7 +3900,7 @@ ${String(userQuestion || "").trim()}
     loadDB();
     renderBrandLogos();
     const today = getTodayStr();
-    document.getElementById("todayBadge").textContent = "📅 " + today;
+    document.getElementById("todayBadge").textContent = formatDayAndDate(new Date(), today);
     document.getElementById("incDate").value = today;
     document.getElementById("expDate").value = today;
     document.getElementById("recDate").value = today;
