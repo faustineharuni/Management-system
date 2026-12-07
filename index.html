@@ -448,6 +448,18 @@
     .card { box-shadow: none !important; border: 1px solid #ccc !important; break-inside: avoid; }
     button { display: none !important; }
   }
+
+  /* ADDITIONS: maintenance and password recovery dialogs */
+  .fs-extra-modal { display:none; position:fixed; inset:0; z-index:10020; background:rgba(15,23,42,.68); padding:18px; align-items:center; justify-content:center; }
+  .fs-extra-modal.open { display:flex; }
+  .fs-extra-dialog { width:100%; max-width:560px; max-height:90vh; overflow:auto; background:#fff; color:#0f172a; border-radius:18px; padding:20px; box-shadow:0 24px 70px rgba(0,0,0,.3); }
+  .fs-extra-dialog .fs-modal-head { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:14px; }
+  .fs-extra-dialog .fs-modal-head h3 { font-size:1.05rem; font-weight:850; }
+  .fs-extra-dialog .fs-close { border:0; background:#eef2ff; color:#1e3a8a; border-radius:50%; width:36px; height:36px; font-size:1.35rem; cursor:pointer; }
+  .fs-security-note { background:#eff6ff; border:1px solid #bfdbfe; color:#1e40af; border-radius:10px; padding:10px 12px; font-size:.82rem; margin:10px 0 14px; }
+  .fs-maintenance-trigger { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; }
+  @media(max-width:520px) { .fs-extra-dialog { padding:16px; } }
+
 </style>
 </head>
 <body>
@@ -466,6 +478,7 @@
       <button type="submit" class="login-btn">Fungua Mfumo</button>
     </form>
     <div id="loginError" class="login-err"></div>
+    <button type="button" class="btn btn-outline btn-sm" style="margin-top:12px;" onclick="openPasswordResetModal()">🔑 RESET PASSWORD / Umesahau nenosiri?</button>
   </div>
 </div>
 
@@ -645,6 +658,18 @@
         </div>
       </div>
     </div>
+
+    <!-- MATENGENEZO YA VIFAA: DASHBOARD SHORTCUT -->
+    <div class="card">
+      <div class="fs-maintenance-trigger">
+        <div>
+          <div class="card-title">🛠️ Matengenezo & Utunzaji wa Vifaa</div>
+          <p style="font-size:0.83rem;color:var(--muted);margin-top:5px;">Rekodi matengenezo, aina ya tatizo, gharama na uamuzi wa kukata gharama kwenye mtaji.</p>
+        </div>
+        <button type="button" class="btn btn-primary" onclick="openMaintenanceModal()">🛠️ Rekodi Matengenezo</button>
+      </div>
+      <div id="maintenanceRecentSummary" style="font-size:0.8rem;color:var(--muted);margin-top:10px;"></div>
+    </div>
   </div>
 
   <!-- ================= TAB 2: UCHAMBUZI & EXECUTIVE INTELLIGENCE ================= -->
@@ -727,6 +752,7 @@
             <option value="stationery">Mapato Stationery</option>
             <option value="wifi">Mapato Wi-Fi (.NET)</option>
             <option value="expense">Manunuzi ya Vifaa (Mtaji)</option>
+            <option value="maintenance">Matengenezo</option>
             <option value="salio">Matumizi ya Salio</option>
           </select>
           <input type="month" id="filterMonth" onchange="renderHistory()" style="width:auto; margin:0; padding:7px 11px;" title="Chagua mwezi maalum">
@@ -795,6 +821,22 @@
 
   <!-- ================= TAB 5: MIPANGILIO & CLOUD SYNC ================= -->
   <div id="mipangilio" class="section">
+    <div class="card">
+      <div class="card-title" style="margin-bottom:10px;">🛡️ Usalama, Auto-Lock & Reset Password</div>
+      <p style="font-size:0.83rem;color:var(--muted);margin-bottom:12px;">Weka muda ambao mfumo utajifunga baada ya kutotumika. Weka 0 kuzima Auto-Lock.</p>
+      <div class="row-inputs">
+        <div>
+          <label>Muda wa Auto-Lock (Dakika)</label>
+          <input type="number" id="autoLockMinutes" min="0" max="1440" step="1" value="0" onchange="saveSecuritySettings()">
+          <div id="autoLockStatus" style="font-size:0.78rem;color:var(--muted);margin-top:5px;">Auto-Lock imezimwa (0).</div>
+        </div>
+        <div>
+          <label>Badilisha Nenosiri</label>
+          <button type="button" class="btn btn-outline btn-block" onclick="openChangePasswordModal()">🔑 Badilisha Nenosiri</button>
+        </div>
+      </div>
+      <div class="fs-security-note">Kumbuka: Uthibitisho wa jina la mmiliki kwenye Reset Password ni kizuizi cha msingi tu. Kwa usalama wa kiwango cha juu, tumia uthibitishaji wa upande wa seva (backend); jina pekee si siri ya usalama.</div>
+    </div>
     <div class="grid-2">
       <div class="card">
         <div class="card-title" style="margin-bottom:10px;">☁️ Usawazishaji wa Vifaa Vingi (Google Apps Script)</div>
@@ -1109,6 +1151,101 @@
   </div>
 </div>
 
+
+<!-- MODAL: MATENGENEZO YA VIFAA -->
+<div id="maintenanceModal" class="fs-extra-modal" role="dialog" aria-modal="true" aria-labelledby="maintenanceModalTitle" onclick="if(event.target===this)closeMaintenanceModal()">
+  <div class="fs-extra-dialog">
+    <div class="fs-modal-head">
+      <h3 id="maintenanceModalTitle">🛠️ Rekodi Matengenezo ya Kifaa</h3>
+      <button type="button" class="fs-close" onclick="closeMaintenanceModal()" aria-label="Funga">&times;</button>
+    </div>
+    <form onsubmit="saveMaintenanceRecord(event)">
+      <div class="row-inputs">
+        <div>
+          <label>Tarehe ya Matengenezo</label>
+          <input type="date" id="maintenanceDate" required>
+        </div>
+        <div>
+          <label>Gharama (TZS)</label>
+          <input type="number" id="maintenanceCost" min="1" step="any" placeholder="Mfano: 25000" required>
+        </div>
+      </div>
+      <label>Kifaa Kilichofanyiwa Matengenezo</label>
+      <input type="text" id="maintenanceEquipment" placeholder="Mfano: Printer Epson L3250" required>
+      <label>Aina ya Matengenezo</label>
+      <select id="maintenanceType" required>
+        <option value="">Chagua aina ya matengenezo</option>
+        <option>Service ya kawaida</option>
+        <option>Matengenezo ya umeme / power</option>
+        <option>Matengenezo ya mfumo / software</option>
+        <option>Matengenezo ya printer</option>
+        <option>Matengenezo ya kompyuta</option>
+        <option>Ubadilishaji wa spare parts</option>
+        <option>Usafishaji / cleaning</option>
+        <option>Mengineyo</option>
+      </select>
+      <label>Maelezo ya Ziada (Hiari)</label>
+      <textarea id="maintenanceNotes" rows="3" placeholder="Eleza tatizo, kazi iliyofanyika au spare parts zilizobadilishwa..."></textarea>
+      <label>Gharama hii ifanyiwe nini?</label>
+      <select id="maintenanceDeduct" required>
+        <option value="yes">Kata gharama kwenye Mtaji</option>
+        <option value="no">Usikate kwenye Mtaji (rekodi tu)</option>
+      </select>
+      <div class="fs-security-note">Ukichagua kukata kwenye Mtaji, gharama itaingia kwenye matumizi ya Mtaji na Cash-Up. Ukichagua kutokata, itahifadhiwa kama kumbukumbu pekee.</div>
+      <div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;">
+        <button type="button" class="btn btn-outline" onclick="closeMaintenanceModal()">Ghairi</button>
+        <button type="submit" class="btn btn-primary">💾 Hifadhi Matengenezo</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- MODAL: OWNER PASSWORD RESET -->
+<div id="passwordResetModal" class="fs-extra-modal" role="dialog" aria-modal="true" aria-labelledby="passwordResetTitle" onclick="if(event.target===this)closePasswordResetModal()">
+  <div class="fs-extra-dialog">
+    <div class="fs-modal-head">
+      <h3 id="passwordResetTitle">🔐 RESET PASSWORD</h3>
+      <button type="button" class="fs-close" onclick="closePasswordResetModal()" aria-label="Funga">&times;</button>
+    </div>
+    <form onsubmit="verifyOwnerAndResetPassword(event)">
+      <label>Je, mmiliki wa mfumo huu ni nani?</label>
+      <input type="text" id="resetOwnerName" placeholder="Jaza jina kamili la mmiliki..." autocomplete="name" required>
+      <div id="resetOwnerError" class="login-err" style="margin-bottom:8px;"></div>
+      <label>Nenosiri Jipya</label>
+      <input type="password" id="resetNewPassword" placeholder="Weka nenosiri jipya..." minlength="6" autocomplete="new-password" required>
+      <label>Thibitisha Nenosiri Jipya</label>
+      <input type="password" id="resetConfirmPassword" placeholder="Rudia nenosiri jipya..." minlength="6" autocomplete="new-password" required>
+      <div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin-top:12px;">
+        <button type="button" class="btn btn-outline" onclick="closePasswordResetModal()">Ghairi</button>
+        <button type="submit" class="btn btn-primary">🔑 RESET PASSWORD</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- MODAL: CHANGE PASSWORD WHILE LOGGED IN -->
+<div id="changePasswordModal" class="fs-extra-modal" role="dialog" aria-modal="true" aria-labelledby="changePasswordTitle" onclick="if(event.target===this)closeChangePasswordModal()">
+  <div class="fs-extra-dialog">
+    <div class="fs-modal-head">
+      <h3 id="changePasswordTitle">🔑 Badilisha Nenosiri</h3>
+      <button type="button" class="fs-close" onclick="closeChangePasswordModal()" aria-label="Funga">&times;</button>
+    </div>
+    <form onsubmit="saveChangedPassword(event)">
+      <label>Nenosiri la Sasa</label>
+      <input type="password" id="currentPassword" autocomplete="current-password" required>
+      <label>Nenosiri Jipya</label>
+      <input type="password" id="newPassword" minlength="6" autocomplete="new-password" required>
+      <label>Thibitisha Nenosiri Jipya</label>
+      <input type="password" id="confirmNewPassword" minlength="6" autocomplete="new-password" required>
+      <div id="changePasswordError" class="login-err"></div>
+      <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px;">
+        <button type="button" class="btn btn-outline" onclick="closeChangePasswordModal()">Ghairi</button>
+        <button type="submit" class="btn btn-primary">Hifadhi Nenosiri</button>
+      </div>
+    </form>
+  </div>
+</div>
+
 <div id="toast" class="toast"></div>
 
 <script>
@@ -1206,9 +1343,16 @@
     showToast("↩️ Imerudishwa logo chaguo-msingi.");
   }
 
-  // ====== USALAMA WA NENOSIRI & SHOW/HIDE ======
-  const APP_PASS = "Fau@06477";
+  // ====== USALAMA, PASSWORD RESET & AUTO-LOCK ======
+  const APP_PASS = "Fau@06477"; // Nenosiri la awali kwa watumiaji ambao hawajabadilisha
   const SESSION_KEY = "faustine_stationery_unlocked_v1";
+  const OWNER_RESET_NAME = "FAUSTINE HARUNI MASINGIRI";
+  let autoLockTimer = null;
+
+  function getAppPassword() {
+    return (db && db.settings && typeof db.settings.appPassword === "string" && db.settings.appPassword)
+      ? db.settings.appPassword : APP_PASS;
+  }
 
   function togglePasswordVisibility() {
     const inp = document.getElementById("loginPassword");
@@ -1225,18 +1369,126 @@
   function unlockApp(e) {
     e.preventDefault();
     const input = document.getElementById("loginPassword").value;
-    if (input === APP_PASS) {
+    if (input === getAppPassword()) {
       sessionStorage.setItem(SESSION_KEY, "1");
       document.getElementById("loginGate").style.display = "none";
       document.getElementById("mainApp").style.display = "block";
       document.getElementById("loginError").textContent = "";
       initApp();
+      startAutoLockMonitor();
     } else {
       document.getElementById("loginError").textContent = "Nenosiri si sahihi. Tafadhali jaribu tena.";
     }
   }
 
-  function lockApp() {
+  function stopAutoLockMonitor() {
+    if (autoLockTimer) clearTimeout(autoLockTimer);
+    autoLockTimer = null;
+    ["pointerdown", "keydown", "touchstart", "scroll", "mousemove"].forEach(evt =>
+      document.removeEventListener(evt, resetAutoLockTimer, true)
+    );
+  }
+
+  function resetAutoLockTimer() {
+    if (autoLockTimer) clearTimeout(autoLockTimer);
+    const mins = Math.max(0, Number(db?.settings?.autoLockMinutes || 0));
+    if (!mins || sessionStorage.getItem(SESSION_KEY) !== "1") return;
+    autoLockTimer = setTimeout(() => {
+      showToast("🔒 Mfumo umejifunga kwa sababu haukutumika.");
+      lockApp(true);
+    }, mins * 60 * 1000);
+  }
+
+  function startAutoLockMonitor() {
+    stopAutoLockMonitor();
+    ["pointerdown", "keydown", "touchstart", "scroll", "mousemove"].forEach(evt =>
+      document.addEventListener(evt, resetAutoLockTimer, true)
+    );
+    resetAutoLockTimer();
+  }
+
+  function saveSecuritySettings() {
+    const field = document.getElementById("autoLockMinutes");
+    const mins = Math.floor(Number(field.value));
+    if (!Number.isFinite(mins) || mins < 0 || mins > 1440) {
+      alert("Weka dakika kati ya 0 na 1440.");
+      field.value = Number(db.settings.autoLockMinutes || 0);
+      return;
+    }
+    db.settings.autoLockMinutes = mins;
+    saveDB();
+    updateAutoLockStatus();
+    if (sessionStorage.getItem(SESSION_KEY) === "1") startAutoLockMonitor();
+    showToast(mins ? `🛡️ Auto-Lock imewekwa: dakika ${mins}.` : "🛡️ Auto-Lock imezimwa.");
+  }
+
+  function updateAutoLockStatus() {
+    const mins = Number(db?.settings?.autoLockMinutes || 0);
+    const status = document.getElementById("autoLockStatus");
+    const field = document.getElementById("autoLockMinutes");
+    if (field) field.value = mins;
+    if (status) status.textContent = mins ? `Auto-Lock itafunga mfumo baada ya dakika ${mins} bila matumizi.` : "Auto-Lock imezimwa (0).";
+  }
+
+  function openPasswordResetModal() {
+    document.getElementById("resetOwnerName").value = "";
+    document.getElementById("resetNewPassword").value = "";
+    document.getElementById("resetConfirmPassword").value = "";
+    document.getElementById("resetOwnerError").textContent = "";
+    document.getElementById("passwordResetModal").classList.add("open");
+  }
+  function closePasswordResetModal() { document.getElementById("passwordResetModal").classList.remove("open"); }
+
+  function verifyOwnerAndResetPassword(e) {
+    e.preventDefault();
+    const owner = document.getElementById("resetOwnerName").value.trim().replace(/\s+/g, " ").toUpperCase();
+    const next = document.getElementById("resetNewPassword").value;
+    const confirmNext = document.getElementById("resetConfirmPassword").value;
+    const error = document.getElementById("resetOwnerError");
+    if (owner !== OWNER_RESET_NAME) {
+      error.textContent = "Jina la mmiliki si sahihi. Hakuna kilichobadilishwa.";
+      return;
+    }
+    if (next.length < 6) {
+      error.textContent = "Nenosiri jipya liwe na angalau herufi/namba 6.";
+      return;
+    }
+    if (next !== confirmNext) {
+      error.textContent = "Nenosiri jipya na uthibitisho havifanani.";
+      return;
+    }
+    db.settings.appPassword = next;
+    saveDB();
+    closePasswordResetModal();
+    document.getElementById("loginError").textContent = "✅ Nenosiri limebadilishwa. Ingia kwa nenosiri jipya.";
+    document.getElementById("loginPassword").value = "";
+    showToast("🔐 Nenosiri jipya limehifadhiwa.");
+  }
+
+  function openChangePasswordModal() {
+    ["currentPassword", "newPassword", "confirmNewPassword"].forEach(id => document.getElementById(id).value = "");
+    document.getElementById("changePasswordError").textContent = "";
+    document.getElementById("changePasswordModal").classList.add("open");
+  }
+  function closeChangePasswordModal() { document.getElementById("changePasswordModal").classList.remove("open"); }
+
+  function saveChangedPassword(e) {
+    e.preventDefault();
+    const error = document.getElementById("changePasswordError");
+    const current = document.getElementById("currentPassword").value;
+    const next = document.getElementById("newPassword").value;
+    const confirmNext = document.getElementById("confirmNewPassword").value;
+    if (current !== getAppPassword()) { error.textContent = "Nenosiri la sasa si sahihi."; return; }
+    if (next.length < 6) { error.textContent = "Nenosiri jipya liwe na angalau herufi/namba 6."; return; }
+    if (next !== confirmNext) { error.textContent = "Nenosiri jipya na uthibitisho havifanani."; return; }
+    db.settings.appPassword = next;
+    saveDB();
+    closeChangePasswordModal();
+    showToast("🔐 Nenosiri limebadilishwa kikamilifu.");
+  }
+
+  function lockApp(fromAutoLock = false) {
+    stopAutoLockMonitor();
     sessionStorage.removeItem(SESSION_KEY);
     const inp = document.getElementById("loginPassword");
     inp.type = "password";
@@ -1245,6 +1497,61 @@
     document.getElementById("mainApp").style.display = "none";
     document.getElementById("loginGate").style.display = "flex";
     renderBrandLogos();
+    if (fromAutoLock) document.getElementById("loginError").textContent = "Mfumo umejifunga baada ya kutotumika. Ingia tena.";
+  }
+
+
+  // ====== MATENGENEZO YA VIFAA ======
+  function openMaintenanceModal() {
+    document.getElementById("maintenanceDate").value = getTodayStr();
+    document.getElementById("maintenanceCost").value = "";
+    document.getElementById("maintenanceEquipment").value = "";
+    document.getElementById("maintenanceType").value = "";
+    document.getElementById("maintenanceNotes").value = "";
+    document.getElementById("maintenanceDeduct").value = "yes";
+    document.getElementById("maintenanceModal").classList.add("open");
+  }
+  function closeMaintenanceModal() { document.getElementById("maintenanceModal").classList.remove("open"); }
+
+  function saveMaintenanceRecord(e) {
+    e.preventDefault();
+    const date = document.getElementById("maintenanceDate").value;
+    const amount = Number(document.getElementById("maintenanceCost").value);
+    const equipment = document.getElementById("maintenanceEquipment").value.trim();
+    const kind = document.getElementById("maintenanceType").value;
+    const notes = document.getElementById("maintenanceNotes").value.trim();
+    const deduct = document.getElementById("maintenanceDeduct").value === "yes";
+    if (!date || !Number.isFinite(amount) || amount <= 0 || !equipment || !kind) {
+      alert("Tafadhali jaza tarehe, gharama, kifaa na aina ya matengenezo kwa usahihi.");
+      return;
+    }
+    db.transactions.push({
+      id: Date.now().toString() + Math.random().toString(36).slice(2, 7),
+      type: deduct ? "expense" : "maintenance",
+      category: "maintenance",
+      date,
+      amount,
+      item: equipment,
+      maintenanceType: kind,
+      note: notes,
+      deductFromCapital: deduct
+    });
+    saveDB();
+    closeMaintenanceModal();
+    renderAll();
+    renderMaintenanceSummary();
+    showToast(deduct
+      ? `🛠️ Matengenezo yamehifadhiwa; ${fmtTZS(amount)} imekatwa kwenye Mtaji.`
+      : "🛠️ Matengenezo yamehifadhiwa kama kumbukumbu bila kukata Mtaji.");
+  }
+
+  function renderMaintenanceSummary() {
+    const el = document.getElementById("maintenanceRecentSummary");
+    if (!el) return;
+    const rows = db.transactions.filter(t => t.category === "maintenance").sort((a,b) => (b.date || "").localeCompare(a.date || "")).slice(0,3);
+    el.textContent = rows.length
+      ? "Matengenezo ya karibuni: " + rows.map(t => `${t.date} • ${t.item} • ${fmtTZS(t.amount)}${t.deductFromCapital ? " (Mtaji)" : " (Rekodi tu)"}`).join(" | ")
+      : "Bado hakuna matengenezo yaliyorekodiwa.";
   }
 
   // ====== DATA & HIFADHI ======
@@ -3076,7 +3383,7 @@ ${String(userQuestion || "").trim()}
     const maxIdx = valid.indexOf(maxVal);
     const peakLabel = labels[maxIdx] || "-";
     const latestVal = valid[valid.length - 1];
-    const latestLabel = labels[labels.length - 1] || "-";
+    const latestLabel = labels[valid.length - 1] || "-";
     const diffFromAvg = latestVal - avgVal;
     const diffPct = avgVal > 0 ? ((Math.abs(diffFromAvg) / avgVal) * 100).toFixed(1) : "0.0";
 
@@ -3275,7 +3582,8 @@ ${String(userQuestion || "").trim()}
     let list = [...db.transactions].sort((a, b) => (b.date || "").localeCompare(a.date || ""));
 
     if (fPeriod !== "all") list = list.filter(t => isWithinTimePeriod(t.date, fPeriod));
-    if (fType !== "all") list = list.filter(t => t.type === fType);
+    if (fType === "maintenance") list = list.filter(t => t.category === "maintenance");
+    else if (fType !== "all") list = list.filter(t => t.type === fType);
     if (fMonth) list = list.filter(t => getMonthKey(t.date) === fMonth);
 
     const filteredCount = list.length;
@@ -3308,6 +3616,14 @@ ${String(userQuestion || "").trim()}
         badge = `<span class="badge b-wifi">Wi-Fi (.NET)</span>`;
         fullDesc = `<strong>STATIONERY SERVICE . NET:</strong> ${t.note || "Mapato ya huduma ya Wi-Fi"}`;
         fullEffect = `Mfuko Tenga wa Wi-Fi: <strong>+${fmtTZS(t.amount)}</strong>`;
+      } else if (t.type === "expense" && t.category === "maintenance") {
+        badge = `<span class="badge b-exp">Matengenezo</span>`;
+        fullDesc = `<strong>Kifaa:</strong> ${t.item || "Kifaa"}<br><strong>Aina:</strong> ${t.maintenanceType || "Matengenezo"}${t.note ? "<br><span style='color:var(--muted);'>Maelezo: " + t.note + "</span>" : ""}`;
+        fullEffect = `Imekatwa kwenye Mtaji: <strong>-${fmtTZS(t.amount)}</strong>`;
+      } else if (t.type === "maintenance") {
+        badge = `<span class="badge b-sal">Matengenezo (Rekodi)</span>`;
+        fullDesc = `<strong>Kifaa:</strong> ${t.item || "Kifaa"}<br><strong>Aina:</strong> ${t.maintenanceType || "Matengenezo"}${t.note ? "<br><span style='color:var(--muted);'>Maelezo: " + t.note + "</span>" : ""}`;
+        fullEffect = "Haijakatwa kwenye Mtaji (kumbukumbu pekee)";
       } else if (t.type === "expense") {
         badge = `<span class="badge b-exp">Manunuzi</span>`;
         fullDesc = `<strong>Kifaa:</strong> ${t.item || "Kifaa"}${t.note ? "<br><span style='color:var(--muted);'>Maelezo: " + t.note + "</span>" : ""}`;
@@ -3834,6 +4150,7 @@ ${String(userQuestion || "").trim()}
         salio: cloudPercentages.salio ?? cloudSettings.salio ?? db.settings.salio,
         syncUrl: cloudSettings.syncUrl || keepLocalUrl || "",
         geminiApiKey: cloudSettings.geminiApiKey || keepLocalKey || "",
+        appPassword: db.settings.appPassword || "",
         customLogo: hasCloudLogo ? (cloudSettings.customLogo || "") : (db.settings.customLogo || "")
       },
       updatedAt: Number(cloudObj.updatedAt || Date.now())
@@ -3870,7 +4187,8 @@ ${String(userQuestion || "").trim()}
         updatedAt: Date.now(),
         settings: {
           ...db.settings,
-          geminiApiKey: ""
+          geminiApiKey: "",
+          appPassword: ""
         }
       };
 
@@ -3986,7 +4304,9 @@ ${String(userQuestion || "").trim()}
     ).toLowerCase().trim();
 
     let type = "stationery";
-    if (rawType.includes("wifi") || rawType.includes(".net") || rawType.includes("internet")) {
+    if (rawType.includes("maintenance") || rawType.includes("matengenezo")) {
+      type = "maintenance";
+    } else if (rawType.includes("wifi") || rawType.includes(".net") || rawType.includes("internet")) {
       type = "wifi";
     } else if (
       rawType.includes("exp") ||
@@ -4031,7 +4351,10 @@ ${String(userQuestion || "").trim()}
       amount: cleanedAmt,
       item: itemText,
       note: labelText,
-      split
+      split,
+      category: rawTx.category || "",
+      maintenanceType: rawTx.maintenanceType || "",
+      deductFromCapital: rawTx.deductFromCapital === true
     };
   }
 
@@ -4170,8 +4493,10 @@ ${String(userQuestion || "").trim()}
     const keepKey = db.settings.geminiApiKey;
     const keepLogo = db.settings.customLogo;
     const keepGoal = getGoalAmount();
+    const keepPassword = db.settings.appPassword;
+    const keepAutoLock = db.settings.autoLockMinutes;
     db = {
-      settings: { mtaji: 50, akiba: 36, salio: 14, goalAmount: keepGoal, syncUrl: keepUrl, geminiApiKey: keepKey, customLogo: keepLogo },
+      settings: { mtaji: 50, akiba: 36, salio: 14, goalAmount: keepGoal, syncUrl: keepUrl, geminiApiKey: keepKey, customLogo: keepLogo, appPassword: keepPassword, autoLockMinutes: keepAutoLock, bizLocation: "Ubungo Msewe, Dar es Salaam", bizPhone: "0612147790" },
       transactions: [],
       closedReports: [],
       shoppingList: [],
@@ -4183,37 +4508,42 @@ ${String(userQuestion || "").trim()}
     showToast("🗑️ Data zote zimefutwa.");
   }
 
-  // ====== KUANZA MFUMO ======
+  // ====== KUANZISHA MFUMO ======
   function renderAll() {
     renderDashboard();
-    renderExecutiveIntelligence();
     renderHistory();
     renderReports();
-    if (document.getElementById("takwimu").classList.contains("active")) renderCharts();
+    renderMaintenanceSummary();
+    if (document.getElementById("takwimu").classList.contains("active")) {
+      renderExecutiveIntelligence();
+    }
   }
 
   function initApp() {
-    loadDB();
-    renderBrandLogos();
     const today = getTodayStr();
-    document.getElementById("todayBadge").textContent = formatDayAndDate(new Date(), today);
+    const now = new Date();
+    document.getElementById("todayBadge").textContent = "🗓️ " + formatDayAndDate(now, today);
     document.getElementById("incDate").value = today;
     document.getElementById("expDate").value = today;
-    document.getElementById("recDate").value = today;
+    if (!document.getElementById("recDate").value) {
+      document.getElementById("recDate").value = today;
+    }
+
+    document.getElementById("setSyncUrl").value = db.settings.syncUrl || "";
+    document.getElementById("setBizLocation").value = db.settings.bizLocation || "Ubungo Msewe, Dar es Salaam";
+    document.getElementById("setBizPhone").value = db.settings.bizPhone || "0612147790";
     document.getElementById("setMtaji").value = db.settings.mtaji;
     document.getElementById("setAkiba").value = db.settings.akiba;
     document.getElementById("setSalio").value = db.settings.salio;
-    document.getElementById("customGoalInput").value = getGoalAmount();
-    document.getElementById("setSyncUrl").value = db.settings.syncUrl || "";
-    if (document.getElementById("setBizLocation")) document.getElementById("setBizLocation").value = db.settings.bizLocation || "Ubungo Msewe, Dar es Salaam";
-    if (document.getElementById("setBizPhone")) document.getElementById("setBizPhone").value = db.settings.bizPhone || "0612147790";
     document.getElementById("setGeminiKey").value = db.settings.geminiApiKey || "";
     document.getElementById("geminiKeyStatus").textContent = db.settings.geminiApiKey
       ? "✅ Gemini API Key imehifadhiwa (Hybrid Mode iko tayari)."
       : "ℹ️ Gemini API Key haijawekwa (Mfumo unatumia Local Engine).";
 
-    updateIncomeLivePreview();
+    updateAutoLockStatus();
     updateAiModeBadge();
+    renderBrandLogos();
+    updateIncomeLivePreview();
     checkAutoMonthClose();
     renderAll();
 
@@ -4231,6 +4561,7 @@ ${String(userQuestion || "").trim()}
     document.getElementById("loginGate").style.display = "none";
     document.getElementById("mainApp").style.display = "block";
     initApp();
+    startAutoLockMonitor();
   }
 </script>
 </body>
