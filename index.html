@@ -1275,17 +1275,6 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:#60a5fa!import
       </div>
     </form>
 
-    <div class="sales-entry-panel" style="margin-bottom:14px;">
-      <div class="card-title" style="font-size:.9rem;margin-bottom:10px;">📥 Restocking ya bidhaa zilizosajiliwa</div>
-      <form onsubmit="recordProductPurchase(event)">
-        <label>Bidhaa</label><select id="purchaseProduct" onchange="fillPurchaseCost(this)" required><option value="">Chagua bidhaa...</option></select>
-        <div class="row-inputs"><div><label>Idadi iliyonunuliwa</label><input id="purchaseQty" type="number" min="1" step="1" required></div><div><label>Bei ya kununua kwa kipande</label><input id="purchaseCost" type="number" min="0" step="any" required></div></div>
-        <div class="row-inputs"><div><label>Tarehe</label><input id="purchaseDate" type="date" required></div><div><label>Supplier (hiari)</label><input id="purchaseSupplier" type="text" placeholder="Jina la supplier"></div></div>
-        <label>Maelezo (hiari)</label><input id="purchaseNote" type="text" placeholder="Namba ya risiti / maelezo">
-        <button class="btn btn-expense btn-block" type="submit">Hifadhi Manunuzi na Ongeza Stock</button>
-      </form>
-      <p style="font-size:.73rem;color:var(--muted);margin-top:8px">Gharama itaingia kwenye matumizi ya mtaji mara moja.</p>
-    </div>
     <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
       <span style="font-size:0.82rem; font-weight:700; color:#475569;" id="shopSummaryText">Jumla: Bidhaa 0 | Low Stock: 0</span>
       <div style="display:flex; gap:6px; flex-wrap:wrap;">
@@ -1937,9 +1926,9 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:#60a5fa!import
       console.error("IndexedDB save failed:", err);
       showToast("⚠️ Hifadhi ya kifaa imeshindwa. Pakua Backup mara moja.");
     });
-    // MANUAL SYNC ONLY: edits are persisted locally. Cloud is contacted only
-    // from the explicit user sync control (syncNow(true)).
-  }
+    if (!skipSync && db.settings && db.settings.syncUrl && db.settings.autoSync !== false) {
+      scheduleAutoSync();
+    }
 
   // ====== MSAADA WA TAREHE & FEDHA ======
   function fmtTZS(num) {
@@ -2350,11 +2339,12 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:#60a5fa!import
   }
 
   function deleteTx(id, fromSalioModal = false) {
+  function deleteTx(id, fromSalioModal = false) {
     const tx = db.transactions.find(t => String(t.id) === String(id));
     if (!tx) return;
     if (!confirm("Una uhakika unataka kufuta/kurejesha muamala huu?")) return;
-    // Malipo ya deni yakifutwa kwenye historia, rudisha kiasi kwenye deni husika
-    // ili salio la mteja na hesabu za mtaji zibaki sahihi.
+
+    // 1. Malipo ya deni yakifutwa, rudisha kiasi kwenye deni husika
     if (tx.type === "debtCapital" && tx.debtId) {
       const debt = (db.debts || []).find(d => String(d.id) === String(tx.debtId));
       if (debt) {
@@ -2370,11 +2360,51 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:#60a5fa!import
         debt.status = getDebtBalance(debt) <= 0 ? "paid" : "open";
       }
     }
+
+    // 2. Mauzo ya POS yakifutwa, rudisha stock na ondoa rekodi ya productSales
+    if (tx.source === "pos" && tx.saleId) {
+      const saleIndex = (db.productSales || []).findIndex(s => String(s.id) === String(tx.saleId));
+      const saleObj = saleIndex >= 0 ? db.productSales[saleIndex] : null;
+      const saleItems = Array.isArray(tx.items) ? tx.items : (saleObj && Array.isArray(saleObj.items) ? saleObj.items : []);
+
+      saleItems.forEach(item => {
+        const prod = (db.products || []).find(p => String(p.id) === String(item.productId));
+        if (prod) {
+          prod.stock = Number(prod.stock || 0) + Number(item.qty || 0);
+          db.stockMovements = db.stockMovements || [];
+          db.stockMovements.push({
+            id: inventoryId(),
+            productId: prod.id,
+            type: "adjustment",
+            qty: Number(item.qty || 0),
+            costPrice: Number(item.unitCost || prod.costPrice || 0),
+            date: getTodayStr(),
+            note: "Marejesho ya kufuta mauzo " + tx.saleId
+          });
+        }
+      });
+
+      if (saleIndex >= 0) db.productSales.splice(saleIndex, 1);
+      if (Array.isArray(db.stockMovements)) {
+        db.stockMovements = db.stockMovements.filter(m => String(m.saleId || "") !== String(tx.saleId));
+      }
+    }
+
+    // 3. Manunuzi ya stock yakifutwa, punguza stock iliyokuwa imeongezwa
+    if (tx.category === "inventory_purchase" && tx.productId && Number(tx.qty || 0) > 0) {
+      const prod = (db.products || []).find(p => String(p.id) === String(tx.productId));
+      if (prod) {
+        prod.stock = Math.max(0, Number(prod.stock || 0) - Number(tx.qty || 0));
+      }
+    }
+
     db.transactions = db.transactions.filter(t => String(t.id) !== String(id));
     saveDB();
     if (fromSalioModal) renderSalioHistory();
     renderAll();
-    showToast("🗑️ Muamala umefutwa.");
+    if (typeof renderInventory === "function") renderInventory();
+    if (typeof renderIntegratedLowStock === "function") renderIntegratedLowStock();
+    showToast("🗑️ Muamala umefutwa na hesabu/stock zimesawazishwa.");
   }
 
   // ====== LOW STOCK / RESTOCK TRACKER & SHOPPING LIST ======
@@ -5019,16 +5049,27 @@ ${question}
   }
 
   // ====== CLOUD SYNC: SERIALIZED + VERIFIED ======
+  // ====== CLOUD SYNC: SMART AUTO + MANUAL + VERIFIED ======
   let syncInFlight = null;
   let syncAgainRequested = false;
   let lastSuccessfulSyncAt = 0;
+  let autoSyncTimer = null;
+
+  function scheduleAutoSync(delayMs = 3000) {
+    if (!db.settings || !db.settings.syncUrl) return;
+    updateSyncIndicator("busy", "Inasubiri Sync...");
+    clearTimeout(autoSyncTimer);
+    autoSyncTimer = setTimeout(() => {
+      syncNow(false);
+    }, delayMs);
+  }
 
   function syncStatusMessage(message) {
     const el = document.getElementById("syncStatusMsg");
     if (el) el.textContent = message;
   }
 
-  async function fetchWithSyncTimeout(url, options = {}, timeoutMs = 90000) {
+  async function fetchWithSyncTimeout(url, options = {}, timeoutMs = 60000) {
     const controller = new AbortController();
     let timedOut = false;
     const timer = setTimeout(() => {
@@ -5039,7 +5080,7 @@ ${question}
       return await fetch(url, { ...options, signal: controller.signal });
     } catch (err) {
       if (timedOut || (err && err.name === "AbortError")) {
-        throw new Error("Ombi la Cloud limechukua muda mrefu kuliko dakika 1.5. Hakikisha mtandao upo na Web App imedeployiwa; data za kifaa zimeachwa salama.");
+        throw new Error("Muda wa kusubiri Cloud umeisha. Angalia intaneti yako; data za kifaa ziko salama.");
       }
       throw err;
     } finally {
@@ -5047,65 +5088,53 @@ ${question}
     }
   }
 
-  async function pushToCloud() {
+  async function pushToCloud(force = false) {
     if (!db.settings.syncUrl) throw new Error("Cloud URL haijawekwa.");
-
-    // Foleni inahifadhi mpangilio wa writes. Snapshot inachukuliwa NDANI ya
-    // task, si kabla ya kusubiri foleni, ili task itume data za karibuni.
     const endpoint = db.settings.syncUrl;
+
     const task = async () => {
-      updateSyncIndicator("busy", "Inatuma...");
+      updateSyncIndicator("busy", "Inatuma Cloud...");
       await idbWriteQueue;
 
       const safePayload = JSON.parse(JSON.stringify({
         ...db,
         settings: { ...db.settings, geminiApiKey: "", appPassword: "" }
       }));
-      const sentVersion = Number(safePayload.updatedAt || 0);
+      const sentVersion = Number(safePayload.updatedAt || Date.now());
+      safePayload.updatedAt = sentVersion;
 
-      // Apps Script Web App mara nyingi huhitaji no-cors kwa POST kutoka browser.
       await fetchWithSyncTimeout(endpoint, {
         method: "POST",
         mode: "no-cors",
         headers: { "Content-Type": "text/plain;charset=utf-8" },
-        body: JSON.stringify({ action: "save", payload: safePayload })
-      }, 90000);
+        body: JSON.stringify({ action: "save", force, payload: safePayload })
+      }, 60000);
 
-      // GET ya pili ndiyo uthibitisho unaosomeka wa data iliyofika Cloud.
       const sep = endpoint.includes("?") ? "&" : "?";
-      let verifyRes = await fetchWithSyncTimeout(
-        endpoint + sep + "action=load&verify=" + Date.now(),
-        { method: "GET", cache: "no-store" },
-        90000
-      );
-      if (!verifyRes.ok) throw new Error("Cloud verification failed: " + verifyRes.status);
+      let verifyData = null;
+      let cloudVersion = 0;
 
-      let verifyRaw = await verifyRes.json();
-      let verifyData = extractCloudPayload(verifyRaw);
-      let cloudVersion = Number(verifyData && verifyData.updatedAt || 0);
-
-      // POST ya Apps Script inaweza kukamilika baada ya GET ya kwanza kuanza.
-      // Rudia uthibitisho mara chache kwa muda mfupi kabla ya kutangaza hitilafu.
-      for (let attempt = 0; (!verifyData || cloudVersion <= sentVersion) && attempt < 3; attempt++) {
-        await new Promise(resolve => setTimeout(resolve, 900 * (attempt + 1)));
-        verifyRes = await fetchWithSyncTimeout(
+      for (let attempt = 0; attempt < 4; attempt++) {
+        await new Promise(resolve => setTimeout(resolve, 1000 * (attempt + 1)));
+        const verifyRes = await fetchWithSyncTimeout(
           endpoint + sep + "action=load&verify=" + Date.now(),
           { method: "GET", cache: "no-store" },
-          90000
+          60000
         );
-        if (!verifyRes.ok) throw new Error("Cloud verification failed: " + verifyRes.status);
-        verifyRaw = await verifyRes.json();
+        if (!verifyRes.ok) continue;
+        const verifyRaw = await verifyRes.json();
         verifyData = extractCloudPayload(verifyRaw);
         cloudVersion = Number(verifyData && verifyData.updatedAt || 0);
+        if (verifyData && cloudVersion >= sentVersion) break;
       }
 
-      if (!verifyData || cloudVersion <= sentVersion) {
-        throw new Error("Cloud haijathibitisha toleo jipya la data.");
+      if (!verifyData || cloudVersion < sentVersion) {
+        throw new Error("Cloud haijathibitisha toleo la sasa. Jaribu tena baada ya sekunde chache.");
       }
 
       lastSuccessfulSyncAt = Date.now();
-      updateSyncIndicator("ok", "Synced");
-      syncStatusMessage("Cloud imethibitisha toleo " + cloudVersion + " saa " + new Date().toLocaleTimeString());
+      updateSyncIndicator("ok", "Synced ✓");
+      syncStatusMessage("Imesawazishwa na Cloud saa " + new Date().toLocaleTimeString());
       return true;
     };
 
@@ -5129,16 +5158,13 @@ ${question}
       const res = await fetchWithSyncTimeout(
         endpoint + sep + "action=load&t=" + Date.now(),
         { method: "GET", cache: "no-store" },
-        90000
+        60000
       );
-      if (!res.ok) throw new Error("Cloud load failed: " + res.status);
+      if (!res.ok) throw new Error("Hitilafu ya kupakia Cloud: " + res.status);
 
       const rawJson = await res.json();
       if (rawJson && rawJson.ok === false) throw new Error(rawJson.error || "Cloud load failed.");
       const cloudData = extractCloudPayload(rawJson);
-
-      // Kama mtumiaji amebadilisha data wakati GET inaendelea, usiandike
-      // snapshot ya Cloud juu ya mabadiliko hayo. Tuma snapshot ya sasa badala yake.
       const localChangedDuringRead = Number(db.updatedAt || 0) !== localVersionAtRequest;
 
       if (cloudData && !localChangedDuringRead) {
@@ -5148,31 +5174,31 @@ ${question}
         if (cloudVersion > localVersion) {
           await applyCloudDataToSystem(cloudData);
           lastSuccessfulSyncAt = Date.now();
-          updateSyncIndicator("ok", "Imepakuliwa");
+          updateSyncIndicator("ok", "Imepakuliwa ✓");
           syncStatusMessage("Data mpya zimepakuliwa kutoka Cloud saa " + new Date().toLocaleTimeString());
           if (manual) showToast("☁️ Data mpya zimepokelewa kutoka Cloud.");
           return true;
         }
       }
 
-      await pushToCloud();
-      if (manual) showToast("☁️ Usawazishaji umethibitishwa.");
+      await pushToCloud(false);
+      if (manual) showToast("☁️ Usawazishaji umekamilika na kuthibitishwa!");
       return true;
     } catch (err) {
       console.error("Synchronization failed:", err);
       updateSyncIndicator("err", "Sync Error");
-      syncStatusMessage("Usawazishaji haujakamilika: " + (err && err.message ? err.message : "Hitilafu ya mtandao") + ". Data za kifaa hazijafutwa.");
-      if (manual) showToast("⚠️ Usawazishaji haujakamilika. Data za kifaa zimeachwa salama.");
+      syncStatusMessage("Sync imekwama: " + (err && err.message ? err.message : "Tatizo la mtandao") + ". Data za kifaa ziko salama.");
+      if (manual) showToast("⚠️ Sync haijakamilika. Angalia mtandao wako.");
       return false;
     }
   }
 
   async function syncNow(manual = false) {
-    // Zuia GET/POST nyingi kuanza kwa wakati mmoja kwenye kifaa hiki.
+    clearTimeout(autoSyncTimer);
     if (syncInFlight) {
       if (manual) {
         syncAgainRequested = true;
-        syncStatusMessage("Ombi la ziada limewekwa kwenye foleni; usawazishaji unaoendelea utakamilika kwanza.");
+        syncStatusMessage("Ombi limewekwa kwenye foleni; litakamilika mara moja...");
       }
       return syncInFlight;
     }
@@ -5551,8 +5577,9 @@ ${question}
     renderDebts();
 
     if (db.settings.syncUrl) {
-      updateSyncIndicator("", "Manual Sync");
-      syncStatusMessage("Usawazishaji ni wa mkono. Data zitapelekwa au kupokelewa Cloud unapobonyeza Sawazisha Sasa.");
+    if (db.settings.syncUrl) {
+      updateSyncIndicator("busy", "Inaunganisha...");
+      syncNow(false);
     } else {
       updateSyncIndicator("", "Local Only");
     }
