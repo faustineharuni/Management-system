@@ -1937,13 +1937,8 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:#60a5fa!import
       console.error("IndexedDB save failed:", err);
       showToast("⚠️ Hifadhi ya kifaa imeshindwa. Pakua Backup mara moja.");
     });
-    if (!skipSync && db.settings.syncUrl) {
-      pushToCloud().catch(err => {
-        console.warn("Automatic cloud save failed:", err);
-        updateSyncIndicator("err", "Sync Error");
-        syncStatusMessage("Hifadhi ya Cloud haijakamilika: " + (err && err.message ? err.message : "Hitilafu ya mtandao") + ". Data za kifaa zimehifadhiwa.");
-      });
-    }
+    // MANUAL SYNC ONLY: edits are persisted locally. Cloud is contacted only
+    // from the explicit user sync control (syncNow(true)).
   }
 
   // ====== MSAADA WA TAREHE & FEDHA ======
@@ -4947,10 +4942,11 @@ ${question}
     db.settings.syncUrl = url;
     saveDB(true);
     if (url) {
-      syncNow(true);
+      updateSyncIndicator("", "Manual Sync");
+      document.getElementById("syncStatusMsg").textContent = "Kiungo kimehifadhiwa. Bonyeza Sawazisha Sasa unapotaka kusawazisha.";
     } else {
       updateSyncIndicator("", "Local Only");
-      document.getElementById("syncStatusMsg").textContent = "Usawazishaji umezimwa (LocalStorage pekee).";
+      document.getElementById("syncStatusMsg").textContent = "Usawazishaji wa Cloud umezimwa; data zinahifadhiwa kwenye kifaa hiki.";
     }
   }
 
@@ -5472,7 +5468,10 @@ ${question}
         renderAll();
         if (document.getElementById("takwimu")?.classList.contains("active")) renderCharts();
         updateAiModeBadge();
-        if (db.settings.syncUrl) pushToCloud();
+        if (db.settings.syncUrl) {
+          updateSyncIndicator("", "Manual Sync");
+          syncStatusMessage("Backup imerejeshwa kwenye kifaa hiki. Bonyeza Sawazisha Sasa kuituma Cloud.");
+        }
         showToast(`✅ Backup imerejeshwa: miamala ${db.transactions.length}, bidhaa ${db.products.length}, mauzo ya bidhaa ${db.productSales.length}, madeni ${db.debts.length}.`);
       } catch (err) {
         console.error("Backup restore error:", err);
@@ -5552,18 +5551,8 @@ ${question}
     renderDebts();
 
     if (db.settings.syncUrl) {
-      syncNow(false);
-      // Retry queued changes when connectivity returns and periodically while open.
-      if (!window.__faustineSyncHooksInstalled) {
-        window.__faustineSyncHooksInstalled = true;
-        window.addEventListener("online", () => syncNow(false));
-        window.addEventListener("visibilitychange", () => {
-          if (document.visibilityState === "visible" && navigator.onLine) syncNow(false);
-        });
-        window.setInterval(() => {
-          if (navigator.onLine && db.settings.syncUrl) syncNow(false);
-        }, 60000);
-      }
+      updateSyncIndicator("", "Manual Sync");
+      syncStatusMessage("Usawazishaji ni wa mkono. Data zitapelekwa au kupokelewa Cloud unapobonyeza Sawazisha Sasa.");
     } else {
       updateSyncIndicator("", "Local Only");
     }
